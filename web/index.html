@@ -57,6 +57,9 @@ button.btn:disabled{opacity:.45;cursor:not-allowed}
 .hero .big{font-size:clamp(1.8rem,6.2vw,2.6rem);font-weight:800;letter-spacing:-.03em;line-height:1.1}
 .hero .sub{color:var(--mut);margin-top:6px}
 .range{position:relative;height:10px;border-radius:99px;margin:38px 10px 8px;background:linear-gradient(90deg,#cfdcfb,var(--pri) 50%,#cfdcfb)}
+.range .band{position:absolute;top:0;bottom:0;border-radius:99px;background:var(--pri);box-shadow:0 0 0 2px rgba(36,87,230,.18)}
+.range{background:linear-gradient(90deg,#dbe5fc,#dbe5fc)}
+.hero .lbl{font-size:.85rem;color:var(--mut);margin-bottom:2px}
 .range i{position:absolute;left:50%;top:-6px;width:22px;height:22px;border-radius:50%;background:#fff;border:4px solid var(--pri);transform:translateX(-50%);box-shadow:0 2px 6px rgba(20,40,120,.3)}
 .range b{position:absolute;left:50%;top:-30px;transform:translateX(-50%);font-size:.85rem;white-space:nowrap;color:var(--pri)}
 .rl{display:flex;justify-content:space-between;font-size:.85rem;color:var(--mut);margin:0 4px}
@@ -371,7 +374,8 @@ function spocti() {
   rows.push([`Korekce na reálnou prodejní cenu (${pct(koef)})`, sgn(prodej - inz), '']);
   rows.push(['Orientační prodejní cena', fmt(prodej) + ' Kč', 'tot']);
   const w = rozpeti(t, z);
-  return { z, rows, inz, koef, prodej, w, lo: prodej * (1 - w), hi: prodej * (1 + w), cm2: prodej / plocha };
+  const wn = w / 2;   // užší pásmo „nejpravděpodobněji“: polovina možného rozpětí
+  return { z, rows, inz, koef, prodej, w, wn, lo: prodej * (1 - w), hi: prodej * (1 + w), lo2: prodej * (1 - wn), hi2: prodej * (1 + wn), cm2: prodej / plocha };
 }
 function spolehlivost(z, typ) {
   const slaby = typ === 'chaty' || typ === 'pozemky', cast = z.castBezDat ? ` Pro část ${z.castBezDat} nemáme dost nabídek, použili jsme celé město.` : '';
@@ -396,14 +400,14 @@ function vykresli() {
 function vykresliInner() {
   const r = spocti(), [cls, lab, why] = spolehlivost(r.z, state.typ), s = state, box = $('#vysledek');
   s.posledni = r; if (s.puvodni == null) s.puvodni = r.prodej;
-  const adr = adresaText(), wTxt = (r.w * 100).toLocaleString('cs-CZ', { maximumFractionDigits: 0 });
+  const adr = adresaText(), wTxt = (r.w * 100).toLocaleString('cs-CZ', { maximumFractionDigits: 0 }), wnTxt = (r.wn * 100).toLocaleString('cs-CZ', { maximumFractionDigits: 0 });
   const diff = r.prodej - s.puvodni, hasStav = s.typ !== 'pozemky';
   box.innerHTML = `<h2>Odhad prodejní ceny</h2>
     <p class="hint">${esc(adr)} · ${esc(popis())} · <button type="button" class="edit" id="upravit">Upravit parametry</button></p>
-    <div class="hero"><div class="big">${fmtCena(r.lo)} – ${fmtCena(r.hi)}</div><div class="sub">střed odhadu ${fmt(r.prodej)}${NBSP}Kč · ${fmt(r.cm2)}${NBSP}Kč/m²</div></div>
-    <div class="range" aria-label="Rozpětí odhadu"><b>${fmtCena(r.prodej)}</b><i></i></div>
+    <div class="hero"><div class="lbl">Nejpravděpodobnější rozpětí (±${wnTxt} %)</div><div class="big">${fmtCena(r.lo2)} – ${fmtCena(r.hi2)}</div><div class="sub">střed odhadu ${fmt(r.prodej)}${NBSP}Kč · ${fmt(r.cm2)}${NBSP}Kč/m²</div></div>
+    <div class="range" aria-label="Rozpětí odhadu"><span class="band" style="left:${50 - 50 * r.wn / r.w}%;width:${100 * r.wn / r.w}%"></span><b>${fmtCena(r.prodej)}</b><i></i></div>
     <div class="rl"><span>${fmtCena(r.lo)}<br>−${wTxt} %</span><span style="text-align:right">${fmtCena(r.hi)}<br>+${wTxt} %</span></div>
-    <p class="hint" style="margin-top:8px;font-size:.85rem">Šířka rozpětí (±${wTxt} %) odpovídá tomu, jak moc se ceny podobných nemovitostí v praxi liší. Čím méně dat v lokalitě máme, tím je širší.</p>
+    <p class="hint" style="margin-top:8px;font-size:.85rem">Tmavší pásmo (±${wnTxt} %) je to, kam cena nejspíš padne. Celé rozpětí (±${wTxt} %) je i možné: ceny podobných nemovitostí se v praxi liší hodně a my neznáme kvalitu, výhled ani polohu v ulici. Čím méně dat v lokalitě máme, tím je rozpětí širší.</p>
     <div class="quick"><b>Rychlé úpravy</b>${Math.abs(diff) > 1 ? ` <span class="delta ${diff > 0 ? 'up' : 'down'}">${sgn(diff)} (${pct(r.prodej / s.puvodni)}) oproti původnímu zadání</span>` : ''}
       ${hasStav ? '<div class="chips" id="qStav"></div>' : ''}
       <div class="row"><div><label class="f" for="qPlocha" style="margin-top:4px">Plocha (m²)</label><input type="number" id="qPlocha" min="1" value="${esc(s.plocha)}"><div class="err" id="qErr"></div></div></div></div>
