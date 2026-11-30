@@ -1,0 +1,524 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="light">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kalkulačka ceny nemovitosti</title>
+<meta name="description" content="Orientační odhad prodejní ceny bytu, domu, chaty nebo pozemku podle lokality a parametrů, z dat desítek tisíc inzerátů v celé ČR.">
+<style>
+:root{color-scheme:light;--bg:#f4f6fb;--card:#fff;--ink:#16202e;--mut:#5d6b7e;--line:#dde3ee;--pri:#2457e6;--pri-ink:#fff;--pri-soft:#e8eefd;--ok:#157f4f;--warn:#a86400;--bad:#b3261e;--r:14px;--sh:0 1px 2px rgba(20,30,60,.06),0 8px 28px rgba(20,30,60,.07)}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:20px 16px 48px}
+header h1{font-size:1.6rem;margin:8px 0 2px;letter-spacing:-.02em}
+header p{margin:0 0 18px;color:var(--mut)}
+.steps{display:flex;gap:6px;margin:0 0 16px;padding:0;list-style:none}
+.steps li{flex:1;height:6px;border-radius:99px;background:var(--line);transition:background .25s}
+.steps li.done{background:var(--pri)}.steps li.cur{background:var(--pri);opacity:.55}
+.stepname{font-size:.85rem;color:var(--mut);margin:0 0 6px}
+.card{background:var(--card);border-radius:var(--r);box-shadow:var(--sh);padding:22px}
+h2{font-size:1.25rem;margin:0 0 4px;letter-spacing:-.01em}
+h3{font-size:1rem;margin:20px 0 2px}
+.hint{color:var(--mut);margin:0 0 16px;font-size:.95rem}
+label.f{display:block;font-weight:600;font-size:.9rem;margin:14px 0 6px}
+label.f small{font-weight:400;color:var(--mut)}
+input[type=text],input[type=number],input[type=email],select{width:100%;padding:12px 14px;font:inherit;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:10px;outline:0}
+input:focus,select:focus{border-color:var(--pri);box-shadow:0 0 0 3px var(--pri-soft)}
+input:disabled{opacity:.5}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:520px){.row{grid-template-columns:1fr}}
+.opts{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+.opt{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;border:1.5px solid var(--line);background:var(--card);color:inherit;border-radius:12px;padding:14px 10px;text-align:center;cursor:pointer;font:inherit;transition:.15s}
+.opt:hover{border-color:var(--pri)}
+.opt[aria-pressed=true]{border-color:var(--pri);background:var(--pri-soft);box-shadow:0 0 0 2px var(--pri) inset}
+.opt .ic{display:block;margin-bottom:6px;color:var(--pri);line-height:0}.opt b{display:block}.opt span.s{font-size:.8rem;color:var(--mut)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1.5px solid var(--line);background:var(--card);color:inherit;border-radius:99px;padding:8px 14px;font:inherit;font-size:.93rem;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--pri);border-color:var(--pri);color:var(--pri-ink)}
+.chip.site[aria-pressed=true]{background:var(--ok);border-color:var(--ok);color:#fff}
+.chip.site[aria-pressed=false]{background:#fdecea;border-color:#f3b8b3;color:var(--bad)}
+.combo{position:relative}
+.list{position:absolute;z-index:20;left:0;right:0;top:100%;margin-top:4px;background:var(--card);border:1.5px solid var(--line);border-radius:10px;box-shadow:var(--sh);max-height:280px;overflow:auto;display:none}
+.list.open{display:block}
+.list div{padding:10px 14px;cursor:pointer;display:flex;justify-content:space-between;gap:10px}
+.list div:hover,.list div.act{background:var(--pri-soft)}
+.list small{color:var(--mut);white-space:nowrap}
+.sel{margin-top:8px;font-size:.9rem;color:var(--ok)}
+.evid{margin-top:10px;background:#fff4dc;color:#7a4b00;border-radius:10px;padding:10px 12px;font-size:.9rem}
+.evid button{margin-left:6px;font:inherit;font-size:.85rem;font-weight:600;border:1.5px solid #c58a1a;background:transparent;color:inherit;border-radius:8px;padding:3px 10px;cursor:pointer}
+.nav{display:flex;justify-content:space-between;gap:10px;margin-top:22px}
+button.btn{font:inherit;font-weight:600;padding:12px 22px;border-radius:10px;border:0;cursor:pointer;background:var(--pri);color:var(--pri-ink)}
+button.btn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+button.btn:disabled{opacity:.45;cursor:not-allowed}
+.err{color:var(--bad);font-size:.9rem;min-height:1.3em;margin-top:10px}
+.hero{text-align:center;padding:6px 0 0}
+.hero .big{font-size:clamp(1.8rem,6.2vw,2.6rem);font-weight:800;letter-spacing:-.03em;line-height:1.1}
+.hero .sub{color:var(--mut);margin-top:6px}
+.range{position:relative;height:10px;border-radius:99px;margin:38px 10px 8px;background:linear-gradient(90deg,#cfdcfb,var(--pri) 50%,#cfdcfb)}
+.range i{position:absolute;left:50%;top:-6px;width:22px;height:22px;border-radius:50%;background:#fff;border:4px solid var(--pri);transform:translateX(-50%);box-shadow:0 2px 6px rgba(20,40,120,.3)}
+.range b{position:absolute;left:50%;top:-30px;transform:translateX(-50%);font-size:.85rem;white-space:nowrap;color:var(--pri)}
+.rl{display:flex;justify-content:space-between;font-size:.85rem;color:var(--mut);margin:0 4px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:18px 0}
+.kpi{background:var(--bg);border-radius:12px;padding:12px 14px}.kpi small{color:var(--mut);display:block}.kpi b{font-size:1.15rem}
+.badge{display:inline-block;padding:4px 12px;border-radius:99px;font-size:.85rem;font-weight:700}
+.b-hi{background:#dff5e9;color:#0e6b40}.b-mid{background:#fff0d6;color:#8a5200}.b-lo{background:#fde3e1;color:#9c231b}
+.note{background:var(--pri-soft);border-radius:12px;padding:12px 14px;font-size:.92rem;margin:14px 0}
+.quick{border:1.5px dashed var(--line);border-radius:12px;padding:12px 14px;margin:18px 0 14px}
+.quick .chips{margin:8px 0 6px}
+.delta{font-weight:700}.up{color:var(--ok)}.down{color:var(--bad)}
+.edit{font:inherit;color:var(--pri);background:none;border:0;cursor:pointer;padding:0;text-decoration:underline}
+details{margin:12px 0}summary{cursor:pointer;font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:.92rem;margin-top:8px}td{padding:6px 4px;border-bottom:1px solid var(--line);vertical-align:top}td:last-child{text-align:right;white-space:nowrap;padding-left:10px}
+tr.sub td{color:var(--mut);font-size:.85rem;padding-left:16px}tr.tot td{font-weight:800;border-bottom:0}
+.legal{font-size:.8rem;color:var(--mut);margin-top:22px}
+.hidden{display:none!important}
+.fatal{background:#fde3e1;color:#9c231b;border-radius:12px;padding:14px;margin:12px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>Kolik stojí vaše nemovitost?</h1>
+  <p>Orientační odhad prodejní ceny podle lokality, velikosti a stavu. Vychází z desítek tisíc nabídek v celé ČR.</p>
+</header>
+<div id="fatal" class="fatal hidden"></div>
+<ol class="steps" id="steps"><li></li><li></li><li></li><li></li><li></li></ol>
+<div class="stepname" id="stepname"></div>
+
+<main class="card">
+<!-- 1 -->
+<section data-step="1">
+  <h2>Co chcete ocenit?</h2><p class="hint">Vyberte typ nemovitosti. Chaty a chalupy oceňujeme zvlášť, jejich trh se od celoročních domů liší.</p>
+  <div class="opts" id="typy">
+    <button class="opt" data-v="byty" aria-pressed="false"><span class="ic"><svg class="ic-svg" viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21l18 0" /><path d="M9 8l1 0" /><path d="M9 12l1 0" /><path d="M9 16l1 0" /><path d="M14 8l1 0" /><path d="M14 12l1 0" /><path d="M14 16l1 0" /><path d="M5 21v-16a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v16" /></svg></span><b>Byt</b><span class="s">panelový i cihlový</span></button>
+    <button class="opt" data-v="domy" aria-pressed="false"><span class="ic"><svg class="ic-svg" viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l-2 0l9 -9l9 9l-2 0" /><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-7" /><path d="M9 21v-6a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v6" /></svg></span><b>Rodinný dům</b><span class="s">celoroční bydlení</span></button>
+    <button class="opt" data-v="chaty" aria-pressed="false"><span class="ic"><svg class="ic-svg" viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21l18 0" /><path d="M4 21v-11l2.5 -4.5l5.5 -2.5l5.5 2.5l2.5 4.5v11" /><path d="M10 9a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" /><path d="M9 21v-5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v5" /></svg></span><b>Chata / chalupa</b><span class="s">rekreační objekt</span></button>
+    <button class="opt" data-v="pozemky" aria-pressed="false"><span class="ic"><svg class="ic-svg" viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 9a10 10 0 1 0 20 0" /><path d="M12 19a10 10 0 0 1 10 -10" /><path d="M2 9a10 10 0 0 1 10 10" /><path d="M12 4a9.7 9.7 0 0 1 2.99 7.5" /><path d="M9.01 11.5a9.7 9.7 0 0 1 2.99 -7.5" /></svg></span><b>Pozemek</b><span class="s">stavební, zahrada, pole…</span></button>
+  </div>
+</section>
+<!-- 2 -->
+<section data-step="2" class="hidden">
+  <h2>Kde se nemovitost nachází?</h2><p class="hint">Stačí obec. Ve městech, kde máme ceny po městských částech (Praha, Brno, Ostrava, Plzeň a další), ulice a číslo odhad upřesní. V malých obcích ulice často nejsou, stačí číslo popisné nebo evidenční.</p>
+  <label class="f" for="obec">Obec / město</label>
+  <div class="combo"><input type="text" id="obec" placeholder="Začněte psát, např. Brno" autocomplete="off"><div class="list" id="obecList"></div></div>
+  <div class="sel" id="obecSel"></div>
+  <div id="adresaBox" class="hidden">
+    <div class="row">
+      <div><label class="f" for="ulice">Ulice <small>(nepovinné)</small></label>
+        <div class="combo"><input type="text" id="ulice" placeholder="Začněte psát" autocomplete="off"><div class="list" id="uliceList"></div></div></div>
+      <div><label class="f" for="cislo">Číslo popisné / evidenční <small>(nepovinné)</small></label>
+        <div class="combo"><input type="text" id="cislo" placeholder="např. 12 nebo ev. 29" autocomplete="off" disabled><div class="list" id="cisloList"></div></div></div>
+    </div>
+    <div id="evidHint" class="evid hidden"></div>
+    <div id="castBox" class="hidden">
+      <label class="f" for="cast">Městská část / část města <small>(upřesní cenu)</small></label>
+      <select id="cast"></select>
+    </div>
+  </div>
+</section>
+<!-- 3 -->
+<section data-step="3" class="hidden">
+  <h2>Velikost a dispozice</h2><p class="hint" id="s3hint"></p>
+  <div id="dispBox" class="hidden"><label class="f">Dispozice</label><div class="chips" id="disp"></div></div>
+  <div id="pozTypBox" class="hidden"><label class="f" for="pozTyp">Druh pozemku</label>
+    <select id="pozTyp"><option value="stavební">Stavební pozemek</option><option value="zahrada">Zahrada</option><option value="pole">Pole / orná půda</option><option value="louka">Louka / pastvina</option><option value="les">Les</option><option value="komerční">Komerční pozemek</option><option value="ostatní">Ostatní</option></select></div>
+  <div class="row">
+    <div><label class="f" for="plocha" id="plochaL">Užitná plocha (m²)</label><input type="number" id="plocha" inputmode="decimal" min="1" placeholder="např. 65"></div>
+    <div id="pozBox" class="hidden"><label class="f" for="pozemek">Plocha pozemku (m²)</label><input type="number" id="pozemek" inputmode="decimal" min="0" placeholder="0, pokud žádný"></div>
+  </div>
+  <div id="charBox" class="hidden"><label class="f" for="charPoz">Charakter pozemku</label>
+    <select id="charPoz"><option value="zahrada">Běžná zahrada / rovinatý pozemek</option><option value="svah">Svažitý pozemek (−20 % hodnoty pozemku)</option><option value="les">Lesní / neoplocený pozemek (−70 % hodnoty pozemku)</option></select>
+    <p class="hint" style="margin:6px 0 0;font-size:.85rem">Pozemek se oceňuje degresivně: plně do 800 m², nad tuto hranici jen 40 % (800–2 000 m²) a 15 % (nad 2 000 m²).</p></div>
+  <div id="bytBox" class="hidden"><div class="row">
+    <div><label class="f" for="podlazi">Podlaží</label><select id="podlazi"><option value="prizemi">Přízemí</option><option value="1-3" selected>1.–3. patro</option><option value="4+">4. patro a výš</option></select></div>
+    <div><label class="f" for="balkon">Balkon / terasa / předzahrádka (m²) <small>(nepovinné)</small></label><input type="number" id="balkon" inputmode="decimal" min="0" placeholder="např. 6"></div></div>
+    <label class="check" style="margin-top:12px;color:var(--ink);font-size:.95rem"><input type="checkbox" id="vytah"><span>V domě je výtah</span></label></div>
+</section>
+<!-- 4 -->
+<section data-step="4" class="hidden">
+  <h2 id="s4h">Stav, konstrukce a vybavení</h2><p class="hint" id="s4hint"></p>
+  <div id="stavBox"><label class="f">Stav nemovitosti</label>
+    <div class="opts" id="stav">
+      <button class="opt" data-v="novostavba" aria-pressed="false"><b>Novostavba</b><span class="s">do 5 let</span></button>
+      <button class="opt" data-v="rekonstrukce" aria-pressed="false"><b>Po rekonstrukci</b><span class="s">kompletní</span></button>
+      <button class="opt" data-v="dobry" aria-pressed="false"><b>Dobrý stav</b><span class="s">běžné opotřebení</span></button>
+      <button class="opt" data-v="pred" aria-pressed="false"><b>Před rekonstrukcí</b><span class="s">k modernizaci</span></button>
+      <button class="opt" data-v="vrekonstrukci" aria-pressed="false"><b>Právě v rekonstrukci</b><span class="s">probíhá</span></button>
+    </div></div>
+  <div id="konstrBox"><label class="f">Konstrukce stavby</label><div class="chips" id="konstr"></div></div>
+  <div id="siteBox"><label class="f">Sítě a přístup <small>(zelené = k dispozici, kliknutím označíte, co chybí)</small></label><div class="chips" id="site"></div></div>
+  <div id="bonusBox"><label class="f">Bonusové vybavení</label><div class="chips" id="chips"></div></div>
+</section>
+<!-- 5 -->
+<section data-step="5" class="hidden">
+  <div id="vysledek"></div>
+</section>
+
+<div class="err" id="err" role="alert"></div>
+<div class="nav"><button class="btn ghost" id="back">Zpět</button><button class="btn" id="next">Pokračovat</button></div>
+</main>
+<p class="legal">Odhad je orientační a nenahrazuje znalecký posudek. Vychází z inzerovaných cen na realitních portálech, které se od skutečných prodejních cen liší. Koeficienty pro stav, konstrukci, sítě a vybavení jsou expertní odhady, nikoli výsledek statistiky. Konkrétní nemovitost se může lišit podle výhledu, ulice nebo právního stavu. Zdroje: adresy RÚIAN (ČÚZK, otevřená data), ceny z veřejných inzerátů zpracované do mediánů. Stránka nesbírá a neodesílá žádné osobní údaje.</p>
+</div>
+
+<script>
+'use strict';
+// ---------- nastavení ----------
+const KOEF = { byty: 0.93, domy: 0.91, chaty: 0.91, pozemky: 0.92 };   // inzerovaná cena -> orientační prodejní cena
+// šířka rozpětí podle typu (zpětný test na 34 inzerátech: ±4,5 % pokrylo jen ~15 %) a podle spolehlivosti lokality
+const ROZPETI_ZAKLAD = { byty: 0.18, domy: 0.2, chaty: 0.3, pozemky: 0.3 };
+const KEY = { byty: 'b', domy: 'd', chaty: 'c', pozemky: 'p' };
+const STAV = { novostavba: ['Novostavba', 1.12], rekonstrukce: ['Po rekonstrukci', 1.06], dobry: ['Dobrý stav', 1], pred: ['Před rekonstrukcí', 0.85], vrekonstrukci: ['Právě v rekonstrukci', 0.92] };
+const KONSTR = {   // [klíč, popisek, koeficient]; první = výchozí
+  byty: [['cihla', 'Cihla / zděný dům', 1.0], ['panel', 'Panel', 0.94], ['smisena', 'Smíšená / skeletová', 0.98]],
+  domy: [['zdena', 'Cihla / zděná stavba', 1.0], ['drevo', 'Dřevostavba / montovaná', 0.9], ['smisena', 'Smíšená / skeletová', 0.97]],
+  chaty: [['drevo', 'Dřevostavba / montovaná', 1.0], ['zdena', 'Cihla / zděná stavba', 1.05], ['smisena', 'Smíšená / skeletová', 1.02]],   // u chat je dřevo standard, zděná chata je bonus
+};
+// koeficient platí, když položka CHYBÍ; chaty mají mírnější srážky (nižší základ ceny už zahrnuje, že voda, kanalizace i příjezd bývají horší)
+const SITE_DUM = [['voda', 'Vodovod / vlastní voda', 0.87], ['pristup', 'Příjezd autem až k pozemku', 0.82], ['kanal', 'Kanalizace (ne jen septik / žumpa)', 0.9], ['elektrina', 'Elektřina', 0.88]];
+const SITE_CHATA = [['voda', 'Vodovod / vlastní voda', 0.92], ['pristup', 'Příjezd autem až k pozemku', 0.88], ['kanal', 'Kanalizace (ne jen septik / žumpa)', 0.98], ['elektrina', 'Elektřina', 0.95]];
+const siteFor = (t) => (t === 'chaty' ? SITE_CHATA : SITE_DUM);
+const STROP_CHATA = { normal: 0.75, pred: 0.65 };   // nejnižší kumulativní koeficient u chaty (max. −25 %, před rekonstrukcí −35 %)
+const PENAL_MALY = { zahrada: 0, svah: 0.05, les: 0.10 };   // srážka za charakter, když je pozemek menší než typický (podíl hodnoty typického pozemku)
+const BONUS = {
+  byty: [['sklep', 'Sklep', 1.01], ['garaz', 'Garáž', 1.04], ['stani', 'Parkovací stání', 1.02], ['zatepleni', 'Zateplení', 1.02]],   // výtah se zadává v kroku 3
+  domy: [['tc', 'Tepelné čerpadlo / FVE', 1.065], ['bazen', 'Bazén', 1.04], ['garaz', 'Garáž', 1.03], ['stani', 'Parkovací stání', 1.02]],
+  chaty: [['tc', 'Tepelné čerpadlo / FVE', 1.065], ['bazen', 'Bazén', 1.04], ['garaz', 'Garáž', 1.03], ['stani', 'Parkovací stání', 1.02]],
+};
+const PODLAZI = { prizemi: ['Přízemí', 0.94], '1-3': ['1.–3. patro', 1], '4+': ['4. patro a výš', 1] };
+const CHARAKTER = { zahrada: ['Běžná zahrada', 1], svah: ['Svažitý pozemek', 0.8], les: ['Lesní / neoplocený pozemek', 0.3] };
+const BALKON_VAHA = 0.35;   // balkon / terasa se počítá jako 35 % plochy bytu
+const DISPOZICE = ['1+kk', '1+1', '2+kk', '2+1', '3+kk', '3+1', '4+kk', '4+1', '5+kk', '5+1'];
+const PRAHA = '554782';
+const NBSP = '\u00a0';
+const LIM_PLOCHA = { byty: [10, 500], domy: [20, 1500], chaty: [10, 600], pozemky: [20, 5000000] };
+const DISP_LIM = { '1+kk': [12, 70], '1+1': [15, 80], '2+kk': [25, 110], '2+1': [30, 120], '3+kk': [40, 160], '3+1': [45, 170], '4+kk': [60, 220], '4+1': [65, 240], '5+kk': [80, 400], '5+1': [85, 400] };
+const POZEMEK_MAX = 100000;
+
+// ---------- pomocné ----------
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const norm = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+const fmt = (n) => Math.round(n).toLocaleString('cs-CZ');
+const sgn = (n) => (n >= 0 ? '+' : '−') + fmt(Math.abs(n)) + ' Kč';
+const pct = (f) => (f >= 1 ? '+' : '−') + (Math.abs(f - 1) * 100).toLocaleString('cs-CZ', { maximumFractionDigits: 1 }) + ' %';
+const fmtCena = (n) => (n >= 1e9 ? (n / 1e9).toLocaleString('cs-CZ', { maximumFractionDigits: 2, minimumFractionDigits: 2 }) + NBSP + 'mld.' + NBSP + 'Kč' : n >= 1e6 ? (n / 1e6).toLocaleString('cs-CZ', { maximumFractionDigits: 2, minimumFractionDigits: 2 }) + NBSP + 'mil.' + NBSP + 'Kč' : fmt(n) + NBSP + 'Kč');
+function overPlochu(typ, plocha, disp) {
+  const lim = LIM_PLOCHA[typ];
+  if (!(plocha >= lim[0] && plocha <= lim[1])) return `Zadejte plochu mezi ${fmt(lim[0])} a ${fmt(lim[1])} m².`;
+  const d = typ === 'byty' && DISP_LIM[disp];
+  if (d && (plocha < d[0] || plocha > d[1])) return `Plocha ${fmt(plocha)} m² neodpovídá dispozici ${disp} (obvykle ${d[0]}–${d[1]} m²).`;
+  return '';
+}
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const state = { typ: null, obec: null, adresy: null, ulice: null, uliceSel: null, cislo: null, evid: false, cast: '', plocha: null, pozemek: null, charPoz: 'zahrada', podlazi: '1-3', balkon: 0,
+  disp: null, pozTyp: 'stavební', stav: null, konstr: null, site: new Set(['voda', 'pristup', 'kanal', 'elektrina']), vyb: new Set(), puvodni: null, posledni: null };
+let DATA = {}, step = 1;
+const NAMES = ['Typ nemovitosti', 'Lokalita', 'Velikost a dispozice', 'Stav a vybavení', 'Výsledek'];
+
+async function load(u) { const r = await fetch(u); if (!r.ok) throw new Error(u + ' ' + r.status); return r.json(); }
+
+// ---------- našeptávač ----------
+function combo(input, list, items, onPick) {
+  let cur = [], act = -1;
+  const render = () => {
+    list.replaceChildren();
+    cur.forEach((it, i) => { const d = document.createElement('div'); if (i === act) d.className = 'act';
+      const a = document.createElement('span'); a.textContent = it.label; d.append(a);
+      if (it.sub) { const s = document.createElement('small'); s.textContent = it.sub; d.append(s); }
+      d.addEventListener('mousedown', (e) => { e.preventDefault(); pick(it); }); list.append(d); });
+    list.classList.toggle('open', cur.length > 0);
+  };
+  const pick = (it) => { if (it.nopick) return; list.classList.remove('open'); input.value = it.label; onPick(it); };
+  const show = () => { cur = items(input.value); act = -1; render(); };
+  input.addEventListener('input', show); input.addEventListener('focus', show);
+  input.addEventListener('blur', () => setTimeout(() => list.classList.remove('open'), 120));
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown') { act = Math.min(cur.length - 1, act + 1); render(); e.preventDefault(); }
+    else if (e.key === 'ArrowUp') { act = Math.max(0, act - 1); render(); e.preventDefault(); }
+    else if (e.key === 'Enter' && act >= 0) { pick(cur[act]); e.preventDefault(); }
+    else if (e.key === 'Escape') list.classList.remove('open');
+  });
+}
+
+// ---------- krok 2: obec, ulice, číslo ----------
+function obceItems(q) {
+  q = norm(q); if (q.length < 1) return [];
+  const starts = [], inc = [];
+  for (const o of DATA.obce) { const n = o._n; if (n.startsWith(q)) starts.push(o); else if (q.length > 2 && n.includes(q)) inc.push(o); }
+  const by = (a, b) => b.a - a.a;
+  const res = [...starts.sort(by), ...inc.sort(by)].slice(0, 10).map((o) => ({ label: o.n, sub: o.o && o.o !== o.n ? 'okres ' + o.o : '', o }));
+  return res.length || q.length < 2 ? res : [{ label: 'Obec nenalezena', sub: 'zkontrolujte pravopis', nopick: true }];
+}
+async function vyberObec(it) {
+  state.obec = it.o; state.ulice = state.uliceSel = state.cislo = null; state.cast = ''; state.adresy = null; state.evid = false; evidHint();
+  $('#ulice').value = ''; $('#cislo').value = ''; $('#cislo').disabled = true;
+  $('#obecSel').textContent = '✓ ' + it.o.n + (it.o.o ? ', okres ' + it.o.o : '');
+  $('#adresaBox').classList.remove('hidden');
+  const cm = DATA.casti[it.o.k]; $('#castBox').classList.toggle('hidden', !cm);
+  if (cm) { const s = $('#cast'); s.replaceChildren(new Option('– celé město (průměr) –', ''));
+    Object.keys(cm).sort((a, b) => a.localeCompare(b, 'cs')).forEach((c) => s.append(new Option(c, c))); }
+  const ul = $('#ulice'); ul.disabled = false; ul.placeholder = 'Začněte psát';
+  try { state.adresy = await load('data/adresy/' + it.o.k + '.json'); } catch (e) { state.adresy = null; }
+  $('#cislo').disabled = false;
+  const g = state.adresy && state.adresy.u;
+  if (g && g.length === 1) {   // obec bez ulic (adresy jen číslem popisným / evidenčním) -> ulice se nevybírá
+    state.uliceSel = { a: g[0][1] }; state.ulice = g[0][0] || null;
+    if (!g[0][0]) { ul.disabled = true; ul.placeholder = 'Obec nemá ulice'; } else ul.value = g[0][0];
+  }
+}
+function uliceItems(q) {
+  if (!state.adresy) return []; q = norm(q);
+  return state.adresy.u.filter(([u]) => (q === '' ? true : norm(u || '(bez ulice)').includes(q))).slice(0, 30)
+    .map(([u, a]) => ({ label: u || '(bez ulice)', sub: a.length + ' č.', u, a }));
+}
+const ccmp = (s) => s.toLowerCase().replace(/[\s.]/g, '');
+function cisloItems(q) {
+  const bez = state.adresy && state.adresy.u.find(([u]) => u === '');
+  const sel = state.uliceSel || (bez ? { a: bez[1] } : null);
+  if (!sel) return []; q = ccmp(q);
+  return sel.a.filter(([c]) => ccmp(c).startsWith(q)).slice(0, 40).map(([c, ci]) => ({ label: c, sub: state.adresy.c[ci] || '', ci }));
+}
+function evidHint() {
+  const h = $('#evidHint'); h.classList.toggle('hidden', !state.evid); h.replaceChildren();
+  if (!state.evid) return;
+  h.append('Podle RÚIAN jde o objekt s číslem evidenčním, tedy o rekreační stavbu (chatu, chalupu).');
+  if (state.typ === 'domy') { const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Ocenit jako chatu / chalupu';
+    b.addEventListener('click', () => { state.typ = 'chaty'; $$('#typy .opt').forEach((x) => x.setAttribute('aria-pressed', x.dataset.v === 'chaty')); nastavDefaulty(); evidHint(); }); h.append(b); }
+}
+function nastavCislo(label, ci) {
+  state.cislo = label; state.evid = /^ev/i.test(label); evidHint();
+  const c = state.adresy.c[ci], cm = DATA.casti[state.obec.k]; state.cast = ''; $('#cast').value = '';
+  if (cm && cm[c]) { state.cast = c; $('#cast').value = c; }
+}
+function castZUlice(a) {   // ulice, jejíž adresy leží (aspoň 70 %) v jedné části, určí městskou část
+  const cm = DATA.casti[state.obec.k]; if (!cm || !a.length || !state.adresy) return;
+  const cnt = {}; for (const [, ci] of a) { const c = state.adresy.c[ci]; cnt[c] = (cnt[c] || 0) + 1; }
+  const [best, n] = Object.entries(cnt).sort((x, y) => y[1] - x[1])[0];
+  if (cm[best] && n / a.length >= 0.7) { state.cast = best; $('#cast').value = best; }
+}
+
+// ---------- model ----------
+function zaklad(typ) {
+  const o = state.obec, key = KEY[typ];
+  if (typ === 'pozemky' && state.pozTyp !== 'stavební') {
+    const ok = DATA.typy.okres[o.o] && DATA.typy.okres[o.o][state.pozTyp], cr = DATA.typy.cr[state.pozTyp] || DATA.typy.cr['ostatní'];
+    if (ok) return { med: ok[0], n: ok[1], level: 2, zdroj: 'okres ' + o.o };
+    return { med: cr[0], n: cr[1], level: 3, zdroj: 'celá ČR' };
+  }
+  const cm = DATA.casti[o.k];
+  if (state.cast && cm) { const c = cm[state.cast] && cm[state.cast][key]; if (c) return { med: c[0], n: c[1], level: 0, zdroj: 'část ' + state.cast }; }
+  const e = o[key];
+  return { med: e[0], n: e[2], level: e[1], zdroj: ['obec ' + o.n, 'obec ' + o.n + ' zpřesněná okresem ' + o.o, 'okres ' + o.o, 'celá ČR'][e[1]], odhadOkres: !!o.x, castBezDat: state.cast && cm ? state.cast : null };
+}
+const efektPozemek = (a) => (a <= 800 ? a : a <= 2000 ? 800 + 0.4 * (a - 800) : 1280 + 0.15 * (a - 2000));
+function rozpeti(typ, z) {   // půlšířka rozpětí: podle typu a podle toho, na kolika datech lokalita stojí
+  let w = ROZPETI_ZAKLAD[typ];
+  if (z.level === 0) w += z.n >= 50 ? 0 : 0.04; else if (z.level === 1) w += 0.08; else if (z.level === 2) w += 0.12; else w += 0.2;
+  return Math.min(0.45, w);
+}
+function spocti() {
+  const s = state, t = s.typ, m = DATA.model[t], z = zaklad(t), rows = [], koef = KOEF[t];
+  const med = z.med, plocha = s.plocha, A = med * plocha;
+  rows.push([`Základ v lokalitě: ${fmt(med)} Kč/m² × ${fmt(plocha)} m²`, fmt(A) + ' Kč', '']);
+  let sub = A;
+  // velikost a dispozice
+  let f1 = clamp(Math.pow(plocha / m.ref, m.beta), t === 'pozemky' ? 0.5 : 0.7, 1.35), lab1 = `velikost (${fmt(plocha)} m² oproti typickým ${fmt(m.ref)} m²)`;
+  if (t === 'byty') { const d = s.disp.startsWith('5') ? '5+' : s.disp, fd = m.disp[d] || 1; f1 *= fd; lab1 += `, dispozice ${s.disp}`; }
+  if (Math.abs(f1 - 1) > 0.002) { rows.push(['Úprava za ' + lab1, sgn(sub * (f1 - 1)), '']); sub *= f1; }
+  const cm2eff = med * f1;
+  if (t === 'byty') {
+    const bezVytahu = s.podlazi === '4+' && !s.vyb.has('vytah'), pf = PODLAZI[s.podlazi][1] * (bezVytahu ? 0.96 : 1);
+    if (Math.abs(pf - 1) > 0.002) { rows.push(['Podlaží: ' + PODLAZI[s.podlazi][0].toLowerCase() + (bezVytahu ? ' bez výtahu' : ''), sgn(sub * (pf - 1)), '']); sub *= pf; }
+    if (s.balkon > 0) { const add = Math.min(s.balkon, 40) * BALKON_VAHA * cm2eff; rows.push([`Balkon / terasa ${fmt(s.balkon)} m² (počítáno ${BALKON_VAHA * 100} %${s.balkon > 40 ? ', nejvýše 40 m²' : ''})`, sgn(add), '']); sub += add; }
+  }
+  if ((t === 'domy' || t === 'chaty') && s.pozemek != null) {
+    // jen rozdíl oproti typickému pozemku (ten je už obsažen v mediánu ceny domu / chaty); 0 m² = dům bez pozemku
+    const kar = CHARAKTER[s.charPoz][1], landPrice = Math.max(300, state.obec.p[0]), typ = m.ref_pozemek, deltaM2 = s.pozemek - typ;
+    let delta, txt;
+    if (deltaM2 >= 0) {   // větší pozemek: degresivní hodnota jen metrů navíc × koeficient charakteru; nikdy záporné
+      delta = Math.max(0, (efektPozemek(s.pozemek) - efektPozemek(typ)) * kar * landPrice);
+      txt = `Pozemek ${fmt(s.pozemek)} m²: o ${fmt(deltaM2)} m² více než typických ${fmt(typ)} m² (${CHARAKTER[s.charPoz][0].toLowerCase()}, ${fmt(landPrice)} Kč/m², degresivně)`;
+    } else {              // menší pozemek: odečtou se chybějící metry + mírná srážka za charakter (max. 10 % hodnoty typického pozemku)
+      delta = -((efektPozemek(typ) - efektPozemek(s.pozemek)) + PENAL_MALY[s.charPoz] * efektPozemek(typ)) * landPrice;
+      txt = `Pozemek ${fmt(s.pozemek)} m²: o ${fmt(-deltaM2)} m² méně než typických ${fmt(typ)} m² (${CHARAKTER[s.charPoz][0].toLowerCase()}, ${fmt(landPrice)} Kč/m²)`;
+    }
+    const capHi = t === 'chaty' ? 0.25 : 0.4, lo = -0.10 * sub, hi = capHi * sub, omezeno = delta < lo || delta > hi;
+    delta = clamp(delta, lo, hi);
+    if (omezeno) txt += ` – omezeno na ${delta < 0 ? '−10' : '+' + capHi * 100} % ceny stavby`;
+    rows.push([txt, sgn(delta), '']); sub += delta;
+  }
+  // stav, konstrukce, sítě, vybavení
+  const fs = []; let F = 1;
+  if (t !== 'pozemky') { fs.push(['Stav: ' + STAV[s.stav][0].toLowerCase(), STAV[s.stav][1]]); const k = KONSTR[t].find((x) => x[0] === s.konstr) || KONSTR[t][0]; fs.push(['Konstrukce: ' + k[1].toLowerCase(), k[2]]); }
+  if (t !== 'byty') for (const [k, lab, f] of siteFor(t)) if (!s.site.has(k) && (t !== 'pozemky' || s.pozTyp === 'stavební' || k === 'pristup')) fs.push(['Chybí: ' + lab.toLowerCase(), f]);
+  if (t === 'byty' && s.vyb.has('vytah') && s.podlazi !== 'prizemi') fs.push(['Výtah v domě', 1.03]);
+  for (const [k, lab, f] of (BONUS[t] || [])) if (s.vyb.has(k)) fs.push([lab, f]);
+  for (const [, f] of fs) F *= f;
+  let strop = false;
+  if (t === 'chaty') { const floor = s.stav === 'pred' ? STROP_CHATA.pred : STROP_CHATA.normal; if (F < floor) { F = floor; strop = true; } }
+  const inz = sub * F, aktivni = fs.filter(([, f]) => f !== 1);
+  if (aktivni.length) {
+    rows.push([`Korekce za stav, konstrukci, sítě a vybavení (${pct(F)})`, sgn(inz - sub), '']);
+    aktivni.forEach(([l, f]) => rows.push([l, pct(f), 'sub']));
+    if (aktivni.length > 1) rows.push([`Korekce se násobí, nesčítají se: ${aktivni.map(([, f]) => f.toFixed(2).replace('.', ',')).join(' × ')} = ${(aktivni.reduce((x, [, f]) => x * f, 1)).toFixed(3).replace('.', ',')}`, '', 'sub']);
+    if (strop) rows.push(['Omezeno stropem kumulativní srážky u chat', pct(F), 'sub']);
+  }
+  rows.push(['Modelová inzerovaná cena (před slevou na prodejní)', fmt(inz) + ' Kč', '']);
+  const prodej = inz * koef;
+  rows.push([`Korekce na reálnou prodejní cenu (${pct(koef)})`, sgn(prodej - inz), '']);
+  rows.push(['Orientační prodejní cena', fmt(prodej) + ' Kč', 'tot']);
+  const w = rozpeti(t, z);
+  return { z, rows, inz, koef, prodej, w, lo: prodej * (1 - w), hi: prodej * (1 + w), cm2: prodej / plocha };
+}
+function spolehlivost(z, typ) {
+  const slaby = typ === 'chaty' || typ === 'pozemky', cast = z.castBezDat ? ` Pro část ${z.castBezDat} nemáme dost nabídek, použili jsme celé město.` : '';
+  if (z.level === 0 && z.n >= 30 && !slaby) return ['b-hi', 'Vysoká spolehlivost', `Cena vychází přímo z ${z.n} nabídek v lokalitě (${z.zdroj}).`];
+  if (z.level === 0 && z.n >= 8) return ['b-mid', 'Střední spolehlivost', `Cena vychází z ${z.n} nabídek v lokalitě (${z.zdroj})` + (slaby ? ', ale ceny tohoto typu nemovitostí se od sebe silně liší.' : '.')];
+  if (z.level === 1) return ['b-mid', 'Střední až nižší spolehlivost', `V obci je jen ${z.n} nabídek, proto je jejich medián zpřesněn okresním.${cast}`];
+  if (z.level === 2) return ['b-lo', 'Nižší spolehlivost', `V obci nemáme dost nabídek, použili jsme medián pro ${z.zdroj}${z.n ? ' (' + z.n + ' nabídek)' : ''}.${cast}` + (z.odhadOkres ? ' Okres byl určen podle okolních obcí.' : '')];
+  return ['b-lo', 'Nízká spolehlivost', 'Pro tuto lokalitu nemáme dost dat, odhad vychází z celostátního mediánu a může být výrazně mimo.'];
+}
+
+// ---------- krok 5 ----------
+function cisloText(c) { const m = /^ev\.?\s*(.+)$/i.exec(c); return m ? 'č. ev. ' + m[1] : 'č. p. ' + c; }
+function adresaText() {
+  const s = state, ul = (s.ulice || '').trim(), c = (s.cislo || '').trim();
+  if (ul) return ul + (c ? ' ' + c : '') + ', ' + s.obec.n;
+  return s.obec.n + (c ? ' ' + cisloText(c) : '');
+}
+function popis() { const s = state; return { byty: 'Byt ' + (s.disp || ''), domy: 'Rodinný dům', chaty: 'Chata / chalupa', pozemky: 'Pozemek (' + s.pozTyp + ')' }[s.typ] + ', ' + fmt(s.plocha) + ' m²'; }
+function vykresli() {
+  try { vykresliInner(); } catch (e) { console.error(e); $('#vysledek').textContent = 'Výpočet se nepodařilo dokončit. Zkuste upravit zadání (tlačítko „Upravit zadání“).'; }
+}
+function vykresliInner() {
+  const r = spocti(), [cls, lab, why] = spolehlivost(r.z, state.typ), s = state, box = $('#vysledek');
+  s.posledni = r; if (s.puvodni == null) s.puvodni = r.prodej;
+  const adr = adresaText(), wTxt = (r.w * 100).toLocaleString('cs-CZ', { maximumFractionDigits: 0 });
+  const diff = r.prodej - s.puvodni, hasStav = s.typ !== 'pozemky';
+  box.innerHTML = `<h2>Odhad prodejní ceny</h2>
+    <p class="hint">${esc(adr)} · ${esc(popis())} · <button type="button" class="edit" id="upravit">Upravit parametry</button></p>
+    <div class="hero"><div class="big">${fmtCena(r.lo)} – ${fmtCena(r.hi)}</div><div class="sub">střed odhadu ${fmt(r.prodej)}${NBSP}Kč · ${fmt(r.cm2)}${NBSP}Kč/m²</div></div>
+    <div class="range" aria-label="Rozpětí odhadu"><b>${fmtCena(r.prodej)}</b><i></i></div>
+    <div class="rl"><span>${fmtCena(r.lo)}<br>−${wTxt} %</span><span style="text-align:right">${fmtCena(r.hi)}<br>+${wTxt} %</span></div>
+    <p class="hint" style="margin-top:8px;font-size:.85rem">Šířka rozpětí (±${wTxt} %) odpovídá tomu, jak moc se ceny podobných nemovitostí v praxi liší. Čím méně dat v lokalitě máme, tím je širší.</p>
+    <div class="quick"><b>Rychlé úpravy</b>${Math.abs(diff) > 1 ? ` <span class="delta ${diff > 0 ? 'up' : 'down'}">${sgn(diff)} (${pct(r.prodej / s.puvodni)}) oproti původnímu zadání</span>` : ''}
+      ${hasStav ? '<div class="chips" id="qStav"></div>' : ''}
+      <div class="row"><div><label class="f" for="qPlocha" style="margin-top:4px">Plocha (m²)</label><input type="number" id="qPlocha" min="1" value="${esc(s.plocha)}"><div class="err" id="qErr"></div></div></div></div>
+    <div class="kpis"><div class="kpi"><small>Modelová inzerovaná cena (před slevou na prodejní)</small><b>${fmt(r.inz)}${NBSP}Kč</b></div><div class="kpi"><small>Spolehlivost</small><span class="badge ${cls}">${lab}</span></div></div>
+    <p>${esc(why)}</p>
+    <div class="note"><b>Proč je odhad nižší než inzerce?</b> Data pocházejí z inzerovaných cen. Ty bývají vyšší než skutečně dosažená prodejní cena, protože kupující se obvykle smlouvá. Proto inzerovanou cenu snižujeme koeficientem <b>${String(r.koef).replace('.', ',')}</b>. Je to průměrná zkušenost trhu, nikoli záruka.</div>
+    <details open><summary>Jak jsme cenu spočítali</summary><table id="tab"></table></details>`;
+  $('#tab', box).replaceChildren(...r.rows.map(([a, b, c]) => { const tr = document.createElement('tr'); if (c) tr.className = c; const t1 = document.createElement('td'), t2 = document.createElement('td'); t1.textContent = a; t2.textContent = b; tr.append(t1, t2); return tr; }));
+  const qs = $('#qStav', box);
+  if (qs) for (const [k, [nm]] of Object.entries(STAV)) chipBtn(qs, nm, s.stav === k, '', () => { s.stav = k; vykresli(); });
+  $('#qPlocha', box).addEventListener('change', (e) => {
+    const v = parseFloat(String(e.target.value).replace(',', '.')), er = overPlochu(s.typ, v, s.disp);
+    if (er) { $('#qErr', box).textContent = er; e.target.value = s.plocha; return; }   // stejná validace jako v kroku 3
+    s.plocha = v; $('#plocha').value = v; vykresli();
+  });
+  $('#upravit', box).addEventListener('click', () => ukaz(3));
+}
+
+// ---------- průchod kroky ----------
+function chipBtn(parent, label, on, cls, fn) { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip ' + (cls || ''); b.textContent = label; b.setAttribute('aria-pressed', on); b.addEventListener('click', fn); parent.append(b); return b; }
+function nastavDefaulty() { state.konstr = KONSTR[state.typ] ? KONSTR[state.typ][0][0] : null; }
+function renderKrok4() {
+  const t = state.typ, bez = t === 'pozemky';
+  $('#stavBox').classList.toggle('hidden', bez); $('#konstrBox').classList.toggle('hidden', bez);
+  $('#siteBox').classList.toggle('hidden', t === 'byty'); $('#bonusBox').classList.toggle('hidden', bez);
+  $('#s4h').textContent = bez ? 'Sítě a přístup' : 'Stav, konstrukce a vybavení';
+  $('#s4hint').textContent = bez ? 'Označte, co pozemek má.' : 'Tyto parametry mají na cenu větší vliv než drobné vybavení.';
+  const k = $('#konstr'); k.replaceChildren(); (KONSTR[t] || []).forEach(([key, lab]) => chipBtn(k, lab, state.konstr === key, '', () => { state.konstr = key; renderKrok4(); }));
+  const sc = $('#site'); sc.replaceChildren();
+  siteFor(t).forEach(([key, lab]) => { if (t === 'pozemky' && state.pozTyp !== 'stavební' && key !== 'pristup') return;
+    chipBtn(sc, (state.site.has(key) ? '✓ ' : '✗ chybí: ') + lab, state.site.has(key), 'site', () => { state.site.has(key) ? state.site.delete(key) : state.site.add(key); renderKrok4(); }); });
+  const c = $('#chips'); c.replaceChildren();
+  (BONUS[t] || []).forEach(([key, lab]) => chipBtn(c, lab, state.vyb.has(key), '', () => { state.vyb.has(key) ? state.vyb.delete(key) : state.vyb.add(key); renderKrok4(); }));
+}
+function pripravKrok(n) {
+  const t = state.typ, dom = t === 'domy' || t === 'chaty';
+  if (n === 3) {
+    $('#dispBox').classList.toggle('hidden', t !== 'byty'); $('#bytBox').classList.toggle('hidden', t !== 'byty'); $('#pozTypBox').classList.toggle('hidden', t !== 'pozemky'); $('#pozBox').classList.toggle('hidden', !dom);
+    $('#charBox').classList.toggle('hidden', !(dom && parseFloat($('#pozemek').value) > 0));
+    $('#vytah').checked = state.vyb.has('vytah');
+    $('#plochaL').textContent = t === 'pozemky' ? 'Plocha pozemku (m²)' : dom ? 'Užitná plocha stavby (m²)' : 'Užitná plocha bytu (m²)';
+    $('#s3hint').textContent = t === 'byty' ? 'Zadejte užitnou plochu, dispozici, podlaží a případně balkon.' : dom ? 'Zadejte užitnou plochu stavby a velikost pozemku.' : 'Zadejte druh a rozlohu pozemku.';
+    const d = $('#disp'); d.replaceChildren(); DISPOZICE.forEach((x) => chipBtn(d, x, state.disp === x, '', () => { state.disp = x; $$('#disp .chip').forEach((y) => y.setAttribute('aria-pressed', y.textContent === x)); }));
+  }
+  if (n === 4) renderKrok4();
+  if (n === 5) vykresli();
+}
+function overKrok(n) {
+  const s = state;
+  if (n === 1 && !s.typ) return 'Vyberte typ nemovitosti.';
+  if (n === 2 && !s.obec) return 'Vyberte obec ze seznamu.';
+  if (n === 2) {   // stav musí odpovídat tomu, co je skutečně v polích (smazaná ulice = prázdný řetězec)
+    const u = $('#ulice').value.trim(), hit = u && s.adresy && s.adresy.u.find(([x]) => norm(x) === norm(u));
+    s.ulice = hit ? hit[0] : ''; if (!hit) s.uliceSel = null; s.cislo = $('#cislo').value.trim(); }
+  if (n === 3) {
+    s.plocha = parseFloat($('#plocha').value.replace(',', '.')); s.pozTyp = $('#pozTyp').value; s.charPoz = $('#charPoz').value; s.podlazi = $('#podlazi').value;
+    const pz = $('#pozemek').value.trim().replace(',', '.'); s.pozemek = pz === '' ? null : parseFloat(pz); s.balkon = parseFloat($('#balkon').value.replace(',', '.')) || 0;
+    if (s.typ === 'byty' && !s.disp) return 'Vyberte dispozici bytu.';
+    const er = overPlochu(s.typ, s.plocha, s.disp); if (er) return er;
+    if (s.typ === 'domy' || s.typ === 'chaty') {
+      if (s.pozemek == null || isNaN(s.pozemek)) return 'Zadejte plochu pozemku (0, pokud k nemovitosti žádný nepatří).';
+      if (s.pozemek < 0 || s.pozemek > POZEMEK_MAX) return `Plocha pozemku musí být mezi 0 a ${fmt(POZEMEK_MAX)} m².`;
+    }
+    if (s.typ === 'byty') {
+      if (s.balkon < 0) return 'Plocha balkonu nemůže být záporná.';
+      if (s.balkon > s.plocha) return 'Balkon, terasa nebo předzahrádka nemůže být větší než byt.';
+      if ($('#vytah').checked) s.vyb.add('vytah'); else s.vyb.delete('vytah');
+    }
+  }
+  if (n === 4 && s.typ !== 'pozemky' && !s.stav) return 'Vyberte stav nemovitosti.';
+  return '';
+}
+function ukaz(n) {
+  n = Math.max(1, Math.min(5, n));
+  if (n === 5 && step !== 5) state.puvodni = null;
+  step = n; $$('section[data-step]').forEach((x) => x.classList.toggle('hidden', +x.dataset.step !== n));
+  $$('#steps li').forEach((li, i) => { li.className = i + 1 < n ? 'done' : i + 1 === n ? 'cur' : ''; });
+  $('#stepname').textContent = `Krok ${n} z 5 · ${NAMES[n - 1]}`; $('#err').textContent = '';
+  $('#back').style.visibility = n === 1 ? 'hidden' : 'visible'; $('#next').textContent = n === 4 ? 'Spočítat odhad' : 'Pokračovat';
+  $('#next').classList.toggle('hidden', n === 5); $('#back').textContent = n === 5 ? 'Upravit zadání' : 'Zpět';
+  pripravKrok(n); window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// ---------- start ----------
+document.addEventListener('DOMContentLoaded', async () => {
+  $('#typy').addEventListener('click', (e) => { const b = e.target.closest('.opt'); if (!b) return; state.typ = b.dataset.v; state.vyb.clear(); state.stav = null; state.disp = null; state.site = new Set(['voda', 'pristup', 'kanal', 'elektrina']); nastavDefaulty();
+    $$('#typy .opt').forEach((x) => x.setAttribute('aria-pressed', x === b)); $$('#stav .opt').forEach((x) => x.setAttribute('aria-pressed', 'false')); evidHint(); });
+  $('#stav').addEventListener('click', (e) => { const b = e.target.closest('.opt'); if (!b) return; state.stav = b.dataset.v; $$('#stav .opt').forEach((x) => x.setAttribute('aria-pressed', x === b)); });
+  $('#cast').addEventListener('change', (e) => { state.cast = e.target.value; });
+  $('#pozemek').addEventListener('input', () => $('#charBox').classList.toggle('hidden', !((state.typ === 'domy' || state.typ === 'chaty') && parseFloat($('#pozemek').value) > 0)));
+  $('#next').addEventListener('click', () => { const er = overKrok(step); $('#err').textContent = er; if (!er) ukaz(step + 1); });
+  $('#back').addEventListener('click', () => ukaz(step === 5 ? 4 : step - 1));
+  $('#obec').addEventListener('input', () => { state.obec = null; $('#obecSel').textContent = ''; $('#adresaBox').classList.add('hidden'); });
+  try {
+    const [idx, casti, typy, model] = await Promise.all([load('data/obce_index.json'), load('data/casti.json'), load('data/pozemky_typy.json'), load('data/model.json')]);
+    idx.obce.forEach((o) => { o._n = norm(o.n); }); DATA = { obce: idx.obce, cr: idx.cr, casti, typy, model };
+  } catch (e) {
+    const f = $('#fatal'); f.classList.remove('hidden');
+    f.textContent = 'Nepodařilo se načíst data (' + e.message + '). Otevřete stránku přes HTTP server (např. "python3 -m http.server 8000" ve složce web), ne přímo ze souboru.'; $('#next').disabled = true; return;
+  }
+  combo($('#obec'), $('#obecList'), obceItems, vyberObec);
+  combo($('#ulice'), $('#uliceList'), uliceItems, (it) => { state.uliceSel = { a: it.a }; state.ulice = it.u || null; state.cislo = null; state.evid = false; evidHint(); $('#cislo').value = ''; castZUlice(it.a); $('#cislo').focus(); });
+  $('#ulice').addEventListener('input', () => {
+    state.uliceSel = null; state.ulice = ''; state.cislo = null; state.evid = false; evidHint(); $('#cislo').value = '';
+    const q = norm($('#ulice').value), m = state.adresy && q && state.adresy.u.find(([u]) => norm(u) === q);
+    if (m) { state.uliceSel = { a: m[1] }; state.ulice = m[0] || ''; castZUlice(m[1]); }
+  });
+  combo($('#cislo'), $('#cisloList'), cisloItems, (it) => nastavCislo(it.label, it.ci));
+  $('#cislo').addEventListener('input', () => {   // číslo lze zadat i ručně; pokud existuje v RÚIAN, doplní se městská část a typ stavby
+    const v = $('#cislo').value.trim(); state.cislo = v || null; state.evid = false;
+    const items = v ? cisloItems(v).filter((x) => ccmp(x.label) === ccmp(v)) : [];
+    if (items.length === 1) nastavCislo(items[0].label, items[0].ci); else evidHint();
+  });
+  ukaz(1);
+});
+</script>
+</body>
+</html>

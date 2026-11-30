@@ -1,0 +1,14 @@
+# Velká a odvoditelná data (RÚIAN je otevřená data ČÚZK, stáhnout znovu; GitHub má limit 100 MB na soubor)
+data/ruian/
+data/ruian_databaze/ruian_adresy.csv
+# Surové a spárované nabídky z portálů (neveřejná sada, jen agregované mediány patří do repa)
+data/trzni-data/
+# Interní poznámky z testování (odkazy na konkrétní inzeráty třetích stran)
+docs/test-*.md
+# Prostředí a systémové soubory
+scraper/.venv/
+__pycache__/
+*.pyc
+.DS_Store
+.claude/
+node_modules/
